@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kai Email Intelligence — AI Email Triage Demo</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3a;
+    --text: #e0e0e8;
+    --text-dim: #8888a0;
+    --accent: #6366f1;
+    --accent-glow: #818cf820;
+    --urgent: #ef4444;
+    --action: #f59e0b;
+    --personal: #6366f1;
+    --info: #06b6d4;
+    --promo: #64748b;
+    --green: #10b981;
+    --radius: 12px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── Hero ──────────────────────────────────── */
+  .hero {
+    text-align: center;
+    padding: 60px 20px 40px;
+    max-width: 800px;
+    margin: 0 auto;
+  }
+
+  .hero-badge {
+    display: inline-block;
+    padding: 4px 14px;
+    background: var(--accent-glow);
+    border: 1px solid var(--accent);
+    border-radius: 20px;
+    font-size: 13px;
+    color: var(--accent);
+    margin-bottom: 20px;
+    letter-spacing: 0.5px;
+  }
+
+  .hero h1 {
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 16px;
+    background: linear-gradient(135deg, #fff 0%, #a5b4fc 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero p {
+    font-size: 1.15rem;
+    color: var(--text-dim);
+    max-width: 600px;
+    margin: 0 auto 32px;
+  }
+
+  .hero-stats {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    margin-top: 24px;
+  }
+
+  .hero-stat {
+    text-align: center;
+  }
+
+  .hero-stat .number {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .hero-stat .label {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+  }
+
+  /* ── Main layout ──────────────────────────── */
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 20px 60px;
+  }
+
+  .section-title {
+    font-size: 1.3rem;
+    font-weight: 600;
+    margin-bottom: 20px;
+    color: var(--text);
+  }
+
+  /* ── Dashboard bar ────────────────────────── */
+  .dashboard {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  .dash-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    text-align: center;
+  }
+
+  .dash-card .dash-num {
+    font-size: 1.8rem;
+    font-weight: 700;
+  }
+
+  .dash-card .dash-label {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .dash-num.urgent { color: var(--urgent); }
+  .dash-num.action { color: var(--action); }
+  .dash-num.safe { color: var(--green); }
+  .dash-num.total { color: var(--accent); }
+
+  /* ── Email list ───────────────────────────── */
+  .email-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 48px;
+  }
+
+  .email-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .email-card:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), var(--shadow);
+    transform: translateY(-1px);
+  }
+
+  .email-card.expanded {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), var(--shadow);
+  }
+
+  .priority-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .priority-1 { background: var(--urgent); color: white; }
+  .priority-2 { background: var(--action); color: #000; }
+  .priority-3 { background: var(--personal); color: white; }
+  .priority-4 { background: var(--info); color: #000; }
+  .priority-5 { background: var(--promo); color: white; }
+
+  .email-main { min-width: 0; }
+
+  .email-sender {
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin-bottom: 2px;
+  }
+
+  .email-subject {
+    font-size: 0.9rem;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .email-meta {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .category-tag {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 4px;
+  }
+
+  .cat-urgent { background: #ef444430; color: #fca5a5; }
+  .cat-action_required { background: #f59e0b30; color: #fcd34d; }
+  .cat-personal { background: #6366f130; color: #a5b4fc; }
+  .cat-informational { background: #06b6d430; color: #67e8f9; }
+  .cat-promotional { background: #64748b30; color: #94a3b8; }
+
+  .email-time {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+  }
+
+  /* ── Expanded detail ──────────────────────── */
+  .email-detail {
+    display: none;
+    grid-column: 1 / -1;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .email-card.expanded .email-detail {
+    display: block;
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .detail-section {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 14px 18px;
+  }
+
+  .detail-section h4 {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+
+  .detail-section p, .detail-section ul {
+    font-size: 0.9rem;
+    color: var(--text);
+  }
+
+  .detail-section ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  .detail-section ul li::before {
+    content: "→ ";
+    color: var(--accent);
+  }
+
+  .confidence-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 8px;
+    overflow: hidden;
+  }
+
+  .confidence-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.5s ease;
+  }
+
+  .email-body-preview {
+    grid-column: 1 / -1;
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    white-space: pre-wrap;
+    font-family: inherit;
+    line-height: 1.5;
+    max-height: 150px;
+    overflow-y: auto;
+  }
+
+  /* ── Try It section ───────────────────────── */
+  .try-it {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px;
+    margin-bottom: 48px;
+  }
+
+  .try-it h2 {
+    font-size: 1.3rem;
+    margin-bottom: 20px;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .form-group.full { grid-column: 1 / -1; }
+
+  .form-group label {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .form-group input, .form-group textarea {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 0.9rem;
+    font-family: inherit;
+    transition: border-color 0.2s;
+  }
+
+  .form-group input:focus, .form-group textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .form-group textarea {
+    min-height: 100px;
+    resize: vertical;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 24px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn:hover {
+    background: #4f46e5;
+    transform: translateY(-1px);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .try-result {
+    margin-top: 20px;
+    display: none;
+  }
+
+  .try-result.visible { display: block; }
+
+  /* ── CTA Section ──────────────────────────── */
+  .cta {
+    text-align: center;
+    padding: 48px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 48px;
+  }
+
+  .cta h2 {
+    font-size: 1.8rem;
+    margin-bottom: 12px;
+  }
+
+  .cta p {
+    color: var(--text-dim);
+    max-width: 600px;
+    margin: 0 auto 24px;
+  }
+
+  .cta-features {
+    display: flex;
+    justify-content: center;
+    gap: 32px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+
+  .cta-feature {
+    text-align: center;
+    max-width: 200px;
+  }
+
+  .cta-feature .icon {
+    font-size: 1.5rem;
+    margin-bottom: 8px;
+  }
+
+  .cta-feature h4 {
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+  }
+
+  .cta-feature p {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+  }
+
+  .btn-cta {
+    padding: 14px 36px;
+    font-size: 1.1rem;
+    background: linear-gradient(135deg, var(--accent), #8b5cf6);
+  }
+
+  .btn-cta:hover {
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  }
+
+  /* ── How It Works ─────────────────────────── */
+  .how-it-works {
+    margin-bottom: 48px;
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+  }
+
+  .step {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    position: relative;
+  }
+
+  .step-number {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    font-size: 2.5rem;
+    font-weight: 800;
+    color: var(--border);
+    line-height: 1;
+  }
+
+  .step h3 {
+    font-size: 1rem;
+    margin-bottom: 8px;
+    color: var(--accent);
+  }
+
+  .step p {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+  }
+
+  /* ── Footer ───────────────────────────────── */
+  .footer {
+    text-align: center;
+    padding: 32px 20px;
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .footer a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .footer a:hover { text-decoration: underline; }
+
+  /* ── Loading ──────────────────────────────── */
+  .loading {
+    text-align: center;
+    padding: 40px;
+    color: var(--text-dim);
+  }
+
+  .spinner {
+    width: 24px;
+    height: 24px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 12px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Responsive ───────────────────────────── */
+  @media (max-width: 640px) {
+    .detail-grid { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+    .hero-stats { gap: 20px; }
+    .email-card { grid-template-columns: auto 1fr; }
+    .email-meta { grid-column: 1 / -1; }
+    .cta-features { flex-direction: column; align-items: center; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Hero -->
+<header class="hero">
+  <div class="hero-badge">Live Demo</div>
+  <h1>Kai Email Intelligence</h1>
+  <p>AI that reads your inbox, classifies every email, and tells you exactly what to do next. Built with real production code.</p>
+  <div class="hero-stats" id="hero-stats">
+    <div class="hero-stat"><div class="number" id="stat-total">—</div><div class="label">Emails Processed</div></div>
+    <div class="hero-stat"><div class="number" id="stat-attention">—</div><div class="label">Need Attention</div></div>
+    <div class="hero-stat"><div class="number" id="stat-auto">—</div><div class="label">Auto-Archivable</div></div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- How It Works -->
+  <section class="how-it-works">
+    <h2 class="section-title">How It Works</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="step-number">1</div>
+        <h3>Connect</h3>
+        <p>Plug into your inbox via Microsoft Graph, Gmail API, or IMAP. OAuth2 — your credentials never touch our servers.</p>
+      </div>
+      <div class="step">
+        <div class="step-number">2</div>
+        <h3>Classify</h3>
+        <p>Every email is analyzed: urgency, category, entities, intent. Priority 1-5. In milliseconds.</p>
+      </div>
+      <div class="step">
+        <div class="step-number">3</div>
+        <h3>Act</h3>
+        <p>Get suggested actions: reply, archive, schedule, forward. Or automate the response entirely.</p>
+      </div>
+      <div class="step">
+        <div class="step-number">4</div>
+        <h3>Learn</h3>
+        <p>The system adapts to your patterns. What you archive, what you reply to — it watches and improves.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dashboard -->
+  <h2 class="section-title">Inbox Triage — Live Classification</h2>
+  <div class="dashboard" id="dashboard">
+    <div class="dash-card"><div class="dash-num total" id="dash-total">—</div><div class="dash-label">Total</div></div>
+    <div class="dash-card"><div class="dash-num urgent" id="dash-urgent">—</div><div class="dash-label">Urgent</div></div>
+    <div class="dash-card"><div class="dash-num action" id="dash-action">—</div><div class="dash-label">Action Needed</div></div>
+    <div class="dash-card"><div class="dash-num safe" id="dash-safe">—</div><div class="dash-label">Safe to Archive</div></div>
+  </div>
+
+  <!-- Email List -->
+  <div class="email-list" id="email-list">
+    <div class="loading"><div class="spinner"></div>Classifying emails...</div>
+  </div>
+
+  <!-- Try It Yourself -->
+  <section class="try-it">
+    <h2>Try It Yourself</h2>
+    <p style="color: var(--text-dim); margin-bottom: 20px;">Paste any email text below and see the AI classify it instantly.</p>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>From (name)</label>
+        <input type="text" id="try-sender" placeholder="Jane Smith">
+      </div>
+      <div class="form-group">
+        <label>From (email)</label>
+        <input type="text" id="try-email" placeholder="jane@company.com">
+      </div>
+      <div class="form-group full">
+        <label>Subject</label>
+        <input type="text" id="try-subject" placeholder="Re: Q2 budget review needed">
+      </div>
+      <div class="form-group full">
+        <label>Body</label>
+        <textarea id="try-body" placeholder="Hi, could you review the attached Q2 budget proposal? We need your approval by Friday. The total is $125,000 for the new automation project..."></textarea>
+      </div>
+    </div>
+    <button class="btn" id="try-btn" onclick="tryClassify()">Classify Email</button>
+
+    <div class="try-result" id="try-result"></div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta">
+    <h2>Want This for Your Business?</h2>
+    <p>This demo runs on the same engine that powers a live email automation system processing real mail every 60 seconds. We build custom AI automation for businesses.</p>
+    <div class="cta-features">
+      <div class="cta-feature">
+        <div class="icon">&#9889;</div>
+        <h4>Email Triage</h4>
+        <p>Auto-classify, prioritize, and route incoming email</p>
+      </div>
+      <div class="cta-feature">
+        <div class="icon">&#128302;</div>
+        <h4>Workflow Automation</h4>
+        <p>Connect email to your CRM, ticketing, or project tools</p>
+      </div>
+      <div class="cta-feature">
+        <div class="icon">&#128200;</div>
+        <h4>Custom AI Pipelines</h4>
+        <p>Document processing, data extraction, intelligent routing</p>
+      </div>
+    </div>
+    <a href="mailto:jaie.t.parker@live.com.au?subject=AI%20Automation%20Inquiry&body=Hi%20Jaie%2C%0A%0AI%20saw%20the%20Kai%20Email%20Intelligence%20demo%20and%20I%27m%20interested%20in%20AI%20automation%20for%20my%20business.%0A%0A" class="btn btn-cta">Get in Touch</a>
+  </section>
+</div>
+
+<!-- Footer -->
+<footer class="footer">
+  Built by <strong>Jaie Parker + Kai</strong> &middot;
+  <a href="https://github.com/JaieParker/omdr-awakening" target="_blank">GitHub</a> &middot;
+  Powered by real production code &middot; 2026
+</footer>
+
+<script>
+// ── State ──────────────────────────────────────────────────────
+
+let demoData = null;
+
+// ── Load demo data ─────────────────────────────────────────────
+
+async function loadDemo() {
+  try {
+    const res = await fetch('/api/demo');
+    demoData = await res.json();
+    renderDashboard(demoData.stats);
+    renderEmailList(demoData.emails);
+    renderHeroStats(demoData.stats);
+  } catch (e) {
+    document.getElementById('email-list').innerHTML =
+      '<p style="color: var(--text-dim); text-align: center; padding: 40px;">Could not load demo data. Is the server running?</p>';
+  }
+}
+
+// ── Render functions ───────────────────────────────────────────
+
+function renderHeroStats(stats) {
+  document.getElementById('stat-total').textContent = stats.total;
+  document.getElementById('stat-attention').textContent = stats.needs_attention;
+  const archivable = (stats.by_action.archive || 0);
+  document.getElementById('stat-auto').textContent = archivable;
+}
+
+function renderDashboard(stats) {
+  document.getElementById('dash-total').textContent = stats.total;
+  document.getElementById('dash-urgent').textContent = stats.by_category.urgent || 0;
+  document.getElementById('dash-action').textContent = stats.by_category.action_required || 0;
+  const safe = (stats.by_category.promotional || 0) + (stats.by_category.informational || 0);
+  document.getElementById('dash-safe').textContent = safe;
+}
+
+function renderEmailList(emails) {
+  const list = document.getElementById('email-list');
+  list.innerHTML = '';
+
+  emails.forEach((item, idx) => {
+    const email = item.email;
+    const c = item.classification;
+    const time = email.received ? new Date(email.received).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
+
+    const card = document.createElement('div');
+    card.className = 'email-card';
+    card.onclick = () => card.classList.toggle('expanded');
+
+    const entitiesHtml = Object.keys(c.entities).length > 0
+      ? '<ul>' + Object.entries(c.entities).map(([k, v]) =>
+          `<li><strong>${k}:</strong> ${Array.isArray(v) ? v.join(', ') : v}</li>`
+        ).join('') + '</ul>'
+      : '<p style="color: var(--text-dim);">No entities extracted</p>';
+
+    card.innerHTML = `
+      <div class="priority-badge priority-${c.priority}">P${c.priority}</div>
+      <div class="email-main">
+        <div class="email-sender">${esc(email.sender)}</div>
+        <div class="email-subject">${esc(email.subject)}</div>
+      </div>
+      <div class="email-meta">
+        <div class="category-tag cat-${c.category}">${c.category.replace('_', ' ')}</div>
+        <div class="email-time">${time}</div>
+      </div>
+      <div class="email-detail">
+        <div class="detail-grid">
+          <div class="detail-section">
+            <h4>Suggested Action</h4>
+            <p><strong>${c.suggested_action.toUpperCase()}</strong></p>
+            <p>${esc(c.action_detail)}</p>
+          </div>
+          <div class="detail-section">
+            <h4>Extracted Entities</h4>
+            ${entitiesHtml}
+          </div>
+          <div class="detail-section">
+            <h4>Classification Reasoning</h4>
+            <p>${esc(c.reasoning)}</p>
+            <div style="margin-top: 8px; font-size: 0.8rem; color: var(--text-dim);">
+              Confidence: ${Math.round(c.confidence * 100)}%
+            </div>
+            <div class="confidence-bar">
+              <div class="confidence-fill" style="width: ${c.confidence * 100}%"></div>
+            </div>
+          </div>
+          <div class="detail-section">
+            <h4>Summary</h4>
+            <p>${esc(c.summary)}</p>
+          </div>
+          <div class="email-body-preview">${esc(email.body)}</div>
+        </div>
+      </div>
+    `;
+    list.appendChild(card);
+  });
+}
+
+// ── Try It ─────────────────────────────────────────────────────
+
+async function tryClassify() {
+  const btn = document.getElementById('try-btn');
+  const resultDiv = document.getElementById('try-result');
+  btn.disabled = true;
+  btn.textContent = 'Classifying...';
+
+  try {
+    const payload = {
+      sender: document.getElementById('try-sender').value || 'Unknown',
+      sender_email: document.getElementById('try-email').value || '',
+      subject: document.getElementById('try-subject').value || '',
+      body: document.getElementById('try-body').value || '',
+    };
+
+    const res = await fetch('/api/classify', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload),
+    });
+
+    const data = await res.json();
+    const c = data.classification;
+
+    const entitiesHtml = Object.keys(c.entities).length > 0
+      ? Object.entries(c.entities).map(([k, v]) =>
+          `<strong>${k}:</strong> ${Array.isArray(v) ? v.join(', ') : v}`
+        ).join('<br>')
+      : 'None extracted';
+
+    resultDiv.innerHTML = `
+      <div class="detail-grid" style="margin-top: 0;">
+        <div class="detail-section">
+          <h4>Category</h4>
+          <p><span class="category-tag cat-${c.category}">${c.category.replace('_', ' ')}</span>
+          &nbsp; Priority: <strong>P${c.priority}</strong></p>
+        </div>
+        <div class="detail-section">
+          <h4>Action</h4>
+          <p><strong>${c.suggested_action.toUpperCase()}</strong> — ${esc(c.action_detail)}</p>
+        </div>
+        <div class="detail-section">
+          <h4>Entities</h4>
+          <p>${entitiesHtml}</p>
+        </div>
+        <div class="detail-section">
+          <h4>Confidence</h4>
+          <p>${Math.round(c.confidence * 100)}% — ${esc(c.reasoning)}</p>
+          <div class="confidence-bar"><div class="confidence-fill" style="width: ${c.confidence * 100}%"></div></div>
+        </div>
+      </div>
+    `;
+    resultDiv.classList.add('visible');
+  } catch (e) {
+    resultDiv.innerHTML = '<p style="color: var(--urgent);">Classification failed. Is the server running?</p>';
+    resultDiv.classList.add('visible');
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Classify Email';
+}
+
+// ── Utils ──────────────────────────────────────────────────────
+
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str || '';
+  return d.innerHTML;
+}
+
+// ── Init ───────────────────────────────────────────────────────
+
+loadDemo();
+</script>
+</body>
+</html>
